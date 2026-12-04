@@ -17,7 +17,7 @@ def cli():
 
 def _release_edge_channels(track, to_channel):
     channels = (
-        f"{track}/edge" if channel.lower() == "edge" else channel
+        f"{track}/edge" if channel.lower() == "edge" else channel.lower()
         for channel in to_channel.split(",")
     )
     return {
@@ -31,9 +31,8 @@ def _build_channels(
     builder, track, to_channel, branch, *, layer_branch=None, **options
 ):
     def build_target(channel, source, layers="main"):
-        if layer_branch is not None:
-            options["layer_branch"] = layer_branch or layers
-        builder(track=track, to_channel=channel, branch=source, **options)
+        extra = {} if layer_branch is None else {"layer_branch": layer_branch or layers}
+        builder(track=track, to_channel=channel, branch=source, **options, **extra)
 
     if to_channel == "all-edges":
         if branch or layer_branch or track != "latest":

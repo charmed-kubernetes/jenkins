@@ -805,6 +805,7 @@ def test_daily_edges_are_built_from_distinct_sources(main):
         ("1.32/edge", [], "release_1.32"),
         ("1.32/edge", ["--layer-branch=release_1.32"], "release_1.32"),
         ("1.32/edge", ["--layer-branch=main"], None),
+        ("1.32/EDGE", ["--layer-branch=main"], None),
         ("all-edges", ["--layer-branch=main"], None),
         ("1.32/beta", ["--charm-branch=release_1.32"], "main"),
         ("1.32/beta", ["--layer-branch=release_1.32"], "release_1.32"),
