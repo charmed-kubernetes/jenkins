@@ -127,12 +127,35 @@
     properties:
       - build-discarder:
           num-to-keep: 10
+    parameters:
+      - choice:
+          name: LXC_APT_LIST
+          description: |-
+            comma-separated list of apt packages to install into the container
+          choices:
+            - pip,python3-venv,python3-dev,libffi-dev
+      - choice:
+          name: LXC_SNAP_LIST
+          description: |-
+            comma-separated list of snaps to install into the container
+            if the snap requires multiple arguments
+          choices:
+            - snapcraft --channel=8.x/stable
+      - choice:
+          name: LXC_PUSH_LIST
+          description: |-
+            comma-separated list of paths to push into the container
+          choices:
+            - $SNAPCRAFTCREDS,$LPCREDS
     builders:
       - set-env:
           JOB_SPEC_DIR: "jobs/release-microk8s"
-      - run-venv:
-          JOB_SPEC_DIR: "jobs/release-microk8s"
+      - run-lxc:
           COMMAND: |
+            set +x
+            SNAPCRAFT_STORE_CREDENTIALS="$(< "$SNAPCRAFTCREDS")"
+            export SNAPCRAFT_STORE_CREDENTIALS
+            set -x
             timeout 2h python jobs/microk8s/release-to-edge-on-new-upstream-release.py
 
 
