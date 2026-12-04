@@ -90,11 +90,11 @@ ci_lxc_push_tree()
     local source_root=$2
     local path=$3
     local dest_root=$4
-    ci_lxc_exec ${lxc_container} -- install -d -o 1000 -g 1000 ${dest_root}
+    ci_lxc_exec "${lxc_container}" -- install -d -o 1000 -g 1000 "${dest_root}"
     (
         set -o pipefail
-        tar -C ${source_root} -cf - ${path} | \
-            ci_lxc_exec --user=1000 --group=1000 ${lxc_container} -- tar -xf - -C ${dest_root}
+        sudo tar -C "${source_root}" -cf - "${path}" | \
+            ci_lxc_exec --user=1000 --group=1000 "${lxc_container}" -- tar -xf - -C "${dest_root}"
     )
 }
 
