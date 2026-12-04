@@ -37,9 +37,9 @@ ci_lxc_init_runner()
     echo "declare -x WORKSPACE_TMP=${LXC_WORKSPACE}@tmp" >> "${WORKSPACE}/.env"
     echo "declare -x PYTHONPATH=${LXC_WORKSPACE}:\"${PYTHONPATH:-}\"" >> "${WORKSPACE}/.env"
 
-    # ensure the container is torn down at the end of the job
+    # ensure the container is torn down and workspace ownership restored at the end of the job
     if [ "${__trap}" != "notrap" ]; then
-       trap "ci_lxc_delete ${lxc_container}" EXIT
+       trap "ci_lxc_cleanup $(printf '%q' "${lxc_container}") $(printf '%q' "${WORKSPACE}")" EXIT
     fi
 
     # Start fresh container
@@ -114,6 +114,20 @@ ci_lxc_cloud_egress()
     local lxc_container=$1
     ci_lxc_apt_install_retry ${lxc_container} redsocks nftables
     ci_lxc_exec ${lxc_container} -- bash ${LXC_WORKSPACE}/jobs/release/container.sh egress
+}
+
+
+ci_lxc_cleanup()
+{
+    # Tear down the container and restore host ownership on files created by
+    # the unprivileged container uid (e.g. .tox, venv) so Jenkins can wipe the
+    # workspace on subsequent runs.
+    local lxc_container=$1
+    local workspace=$2
+    ci_lxc_delete "${lxc_container}"
+    if [ -n "${workspace}" ] && [ -d "${workspace}" ]; then
+        sudo chown -R "$(id -u):$(id -g)" "${workspace}" || true
+    fi
 }
 
 
