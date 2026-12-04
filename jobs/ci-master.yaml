@@ -316,9 +316,9 @@
 
           rm -rf /var/lib/jenkins/venvs || true
 
-          export INTEGRATION_TEST_PATH=$WORKSPACE/jobs/integration
+          export INTEGRATION_TEST_PATH="$WORKSPACE/jobs/integration"
 
-          rm -rf $WORKSPACE/.env || true
+          rm -rf "$WORKSPACE/.env" || true
 
           export CHARM_BASE_DIR="$WORKSPACE/.cache/charmbuild/$BUILD_TAG"
           export CHARM_BUILD_DIR="$CHARM_BASE_DIR/${{CHARM_BUILD_DIR:-build/charms}}"
@@ -342,7 +342,7 @@
           export NODE_LABELS="$NODE_LABELS"
           export TMPDIR="/tmp/$BUILD_TAG"
           export PATH=venv/bin:$PATH
-          export PYTHONPATH=$WORKSPACE:"${{PYTHONPATH:-}}"
+          export PYTHONPATH="$WORKSPACE:${{PYTHONPATH:-}}"
           export HTTP_PROXY=http://egress.ps7.internal:3128
           export HTTPS_PROXY=http://egress.ps7.internal:3128
           export http_proxy=http://egress.ps7.internal:3128
@@ -352,7 +352,7 @@
 
           rm -rf "$TMPDIR" && mkdir -p "$TMPDIR"
 
-          declare -px > $WORKSPACE/.env
+          declare -px > "$WORKSPACE/.env"
 
 - builder:
     name: run-lxc
@@ -361,21 +361,21 @@
       - shell: |-
           #!/usr/bin/env bash
           set -o allexport
-          [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
+          [[ -f "$WORKSPACE/.env" ]] && source "$WORKSPACE/.env"
           set +o allexport
 
-          . $WORKSPACE/lxc_runner.sh
+          . "$WORKSPACE/lxc_runner.sh"
 
           ci_lxc_init_runner _lxc trap "{USE_VM|false}" "{CLOUD_EGRESS|false}"
-          _job_sh=$(basename $(mktemp -p $WORKSPACE --suffix=.sh))
+          _job_sh=$(basename "$(mktemp -p "$WORKSPACE" --suffix=.sh)")
 
           # push job script into workspace and run
-          cat << 'EOF' > $WORKSPACE/$_job_sh
+          cat << 'EOF' > "$WORKSPACE/$_job_sh"
 
           #!/bin/bash
           set -eux
           set -o allexport
-          [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
+          [[ -f "$WORKSPACE/.env" ]] && source "$WORKSPACE/.env"
           set +o allexport
 
           mkdir -p "$TMPDIR"
@@ -390,7 +390,7 @@
 
           {COMMAND}
           EOF
-          chmod a+r $WORKSPACE/$_job_sh
+          chmod a+r "$WORKSPACE/$_job_sh"
           ci_lxc_job_run $_lxc -- bash $LXC_WORKSPACE/$_job_sh
 
 - builder:
@@ -400,7 +400,7 @@
           #!/bin/bash
           set -eux
           set -o allexport
-          [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
+          [[ -f "$WORKSPACE/.env" ]] && source "$WORKSPACE/.env"
           set +o allexport
 
           sudo rm -rf /usr/local/bin/aws
@@ -421,7 +421,7 @@
           #!/bin/bash
           set -eux
           set -o allexport
-          [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
+          [[ -f "$WORKSPACE/.env" ]] && source "$WORKSPACE/.env"
           set +o allexport
 
           python3 -m venv venv
@@ -441,7 +441,7 @@
           #!/bin/bash
           set -eux
           set -o allexport
-          [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
+          [[ -f "$WORKSPACE/.env" ]] && source "$WORKSPACE/.env"
           set +o allexport
 
           python3.8 -m venv venv

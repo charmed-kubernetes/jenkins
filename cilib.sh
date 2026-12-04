@@ -70,8 +70,8 @@ ci_lxc_mount()
     local name=$2
     local source=$3
     local dest=$4
-    sudo lxc exec ${lxc_container} -- mkdir -p ${dest}
-    sudo lxc config device add ${lxc_container} ${name} disk source=${source} path=${dest}
+    sudo lxc exec "${lxc_container}" -- mkdir -p "${dest}"
+    sudo lxc config device add "${lxc_container}" "${name}" disk "source=${source}" "path=${dest}"
 }
 
 ci_lxc_push_tree()
@@ -104,14 +104,14 @@ ci_lxc_push()
     local lxc_container=$1
     local source=$2
     local dest=$3
-    local args=(-p --mode "$(stat -c '0%a' $source)")
-    if [ "$(stat -c '%U' $source)" == "$(whoami)" ]; then
+    local args=(-p --mode "$(stat -c '0%a' "$source")")
+    if [ "$(stat -c '%U' "$source")" == "$(whoami)" ]; then
         args+=(--uid 1000)
     fi
-    if [ "$(stat -c '%G' $source)" == "$(whoami)" ]; then
+    if [ "$(stat -c '%G' "$source")" == "$(whoami)" ]; then
         args+=(--gid 1000)
     fi
-    sudo lxc file push "${args[@]}" ${source} ${lxc_container}/${dest}
+    sudo lxc file push "${args[@]}" "${source}" "${lxc_container}/${dest}"
 }
 
 

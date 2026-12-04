@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eux
-. ${WORKSPACE}/cilib.sh
+. "${WORKSPACE}/cilib.sh"
 
 # Map hosts paths into the container
 LXC_HOME=/home/ubuntu
@@ -29,13 +29,13 @@ ci_lxc_init_runner()
 
     # prepare env file for runner
     declare -px > .env
-    echo "declare -x HOME=${LXC_HOME}" >> ${WORKSPACE}/.env
-    echo "declare -x HUDSON_HOME=${LXC_HOME}" >> ${WORKSPACE}/.env
-    echo "declare -x JENKINS_HOME=${LXC_HOME}" >> ${WORKSPACE}/.env
-    echo "declare -x PWD=${LXC_WORKSPACE}" >> ${WORKSPACE}/.env
-    echo "declare -x WORKSPACE=${LXC_WORKSPACE}" >> ${WORKSPACE}/.env
-    echo "declare -x WORKSPACE_TMP=${LXC_WORKSPACE}@tmp" >> ${WORKSPACE}/.env
-    echo "declare -x PYTHONPATH=${LXC_WORKSPACE}:\"${PYTHONPATH:-}\"" >> ${WORKSPACE}/.env
+    echo "declare -x HOME=${LXC_HOME}" >> "${WORKSPACE}/.env"
+    echo "declare -x HUDSON_HOME=${LXC_HOME}" >> "${WORKSPACE}/.env"
+    echo "declare -x JENKINS_HOME=${LXC_HOME}" >> "${WORKSPACE}/.env"
+    echo "declare -x PWD=${LXC_WORKSPACE}" >> "${WORKSPACE}/.env"
+    echo "declare -x WORKSPACE=${LXC_WORKSPACE}" >> "${WORKSPACE}/.env"
+    echo "declare -x WORKSPACE_TMP=${LXC_WORKSPACE}@tmp" >> "${WORKSPACE}/.env"
+    echo "declare -x PYTHONPATH=${LXC_WORKSPACE}:\"${PYTHONPATH:-}\"" >> "${WORKSPACE}/.env"
 
     # ensure the container is torn down at the end of the job
     if [ "${__trap}" != "notrap" ]; then
@@ -70,8 +70,8 @@ ci_lxc_init_runner()
     # The agent runs as root and the container is unprivileged (no raw.idmap),
     # so the ubuntu user in the container sees the root-owned workspace as
     # `other`; open it up so the job can write its results (venv, ci.log, ...).
-    chmod -R a+rwX ${WORKSPACE}
-    ci_lxc_mount ${lxc_container} workspace ${WORKSPACE} ${LXC_WORKSPACE}
+    chmod -R a+rwX "${WORKSPACE}"
+    ci_lxc_mount "${lxc_container}" workspace "${WORKSPACE}" "${LXC_WORKSPACE}"
 
     # Copy (rather than mount) the credential/config paths from the agent's
     # $HOME into the ubuntu user's $LXC_HOME. They are root-owned secrets which
@@ -92,7 +92,7 @@ ci_lxc_init_runner()
 
     # push file paths from the host
     for push_path in ${lxc_push_list}; do
-        ci_lxc_push ${lxc_container} ${push_path} ${push_path}
+        ci_lxc_push "${lxc_container}" "${push_path}" "${push_path}"
     done
     IFS=${_IFS} # restore IFS
 
