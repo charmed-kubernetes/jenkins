@@ -22,6 +22,7 @@ docker image prune -a --filter until=24h --force
 docker container prune --filter until=24h --force
 rm -rf /var/lib/jenkins/venvs
 rm -rf /var/lib/jenkins/.tox
+sudo rm -rf /var/lib/jenkins/.ansible
 # NOTE: (mateo) tmpreaper removed — /tmp is cleaned by the host's
 # systemd-tmpfiles-clean.timer (daily). Per-build scratch dirs under
 # /tmp/jenkins-* are already wiped at job start by ci-master.yaml set-env.

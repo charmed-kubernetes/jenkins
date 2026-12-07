@@ -66,6 +66,8 @@
 
           bash jobs/infra/fixtures/cleanup-local.sh
 
+          ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible-local" \
+          ANSIBLE_REMOTE_TEMP="$TMPDIR/ansible-remote" \
           ansible-playbook jobs/infra/playbook-jenkins.yml --limit localhost --tags 'jenkins' -i jobs/infra/hosts
 
 - job:
