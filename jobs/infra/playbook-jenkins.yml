@@ -193,33 +193,39 @@
       copy:
         src: "fixtures/bashrc"
         dest: /var/lib/jenkins/.bashrc
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
         - jenkins
     - name: create snapcraft config dir
       file:
-        path: /var/lib/jenkins/.config/snapcraft
+        path: "{{ item }}"
         state: directory
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0755
+      loop:
+        - /var/lib/jenkins/.config
+        - /var/lib/jenkins/.config/snapcraft
       tags:
         - jenkins
     - name: Creates ssh dir
       file:
         path: /var/lib/jenkins/.ssh
         state: directory
+        owner: jenkins
+        group: jenkins
+        mode: 0700
       tags:
         - jenkins
     - name: ssh config
       template:
         src: "fixtures/ssh_config"
         dest: /var/lib/jenkins/.ssh/config
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
@@ -228,11 +234,10 @@
       copy:
         src: "{{ lookup('env', 'CHARMCREDS') }}"
         dest: /var/lib/jenkins/.go-cookies
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: no
-      become: false
       tags:
         - jenkins
     # NOTE: (mateo) host-level snapstore login removed — snap-build jobs authenticate
@@ -244,8 +249,8 @@
       copy:
         src: "{{ lookup('env', 'SNAPCRAFTCREDS') }}"
         dest: /var/lib/jenkins/snapcraft-creds
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
@@ -254,8 +259,8 @@
       copy:
         src: "{{ lookup('env', 'CDKBOTSSHCREDS') }}"
         dest: /var/lib/jenkins/.ssh/cdkbot_rsa
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0600
         force: yes
       tags:
@@ -264,8 +269,8 @@
       copy:
         src: "{{ lookup('env', 'SNAPCRAFTCPCCREDS') }}"
         dest: /var/lib/jenkins/.config/snapcraft/snapcraft-cpc.cfg
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
@@ -274,8 +279,8 @@
       file:
         path: /var/lib/jenkins/.aws
         state: directory
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0755
       tags:
         - jenkins
@@ -283,36 +288,46 @@
       copy:
         src: "{{ lookup('env', 'AWSCREDS') }}"
         dest: /var/lib/jenkins/.aws/credentials
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
         - jenkins
     - name: create surl dir
       file:
-        path: /var/lib/jenkins/snap/surl/common
+        path: "{{ item }}"
         state: directory
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0755
+      loop:
+        - /var/lib/jenkins/snap
+        - /var/lib/jenkins/snap/surl
+        - /var/lib/jenkins/snap/surl/common
       tags:
         - jenkins
     - name: copy surl creds
       copy:
         src: "{{ lookup('env', 'SURLCREDS') }}"
         dest: /var/lib/jenkins/snap/surl/common/production-creds.surl
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
         force: yes
       tags:
         - jenkins
     - name: create juju dir
       file:
-        path: /var/lib/jenkins/.local/share/juju
+        path: "{{ item }}"
         state: directory
+        owner: jenkins
+        group: jenkins
         mode: 0755
+      loop:
+        - /var/lib/jenkins/.local
+        - /var/lib/jenkins/.local/share
+        - /var/lib/jenkins/.local/share/juju
       tags:
         - jenkins
     - name: copy juju credentials
@@ -331,8 +346,8 @@
       copy:
         src: "{{ lookup('env', 'SSOCREDS') }}"
         dest: /var/lib/jenkins/.local/share/juju/store-usso-token
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
@@ -340,8 +355,8 @@
       copy:
         src: "{{ lookup('env', 'K8STEAMCI_GPG_PUB') }}"
         dest: /var/lib/jenkins/gpg-pub.key
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
@@ -349,8 +364,8 @@
       copy:
         src: "{{ lookup('env', 'K8STEAMCI_GPG_PRIVATE') }}"
         dest: /var/lib/jenkins/gpg-private.key
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
@@ -362,8 +377,8 @@
     - name: set perms
       file:
         path: /var/lib/jenkins/.local/share/juju
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         recurse: yes
       tags:
         - jenkins
@@ -422,28 +437,28 @@
         - jenkins
     - name: create docker client config dirs
       file:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         state: directory
-        owner: root
-        group: root
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
         mode: 0755
       loop:
-        - /root/.docker
-        - /var/lib/jenkins/.docker
+        - { path: /root/.docker, owner: root, group: root }
+        - { path: /var/lib/jenkins/.docker, owner: jenkins, group: jenkins }
       tags:
         - adhoc
         - jenkins
     - name: set docker client proxy config
       copy:
         src: "fixtures/docker.client.json"
-        dest: "{{ item }}/config.json"
+        dest: "{{ item.path }}/config.json"
         force: yes
-        owner: root
-        group: root
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
         mode: 0644
       loop:
-        - /root/.docker
-        - /var/lib/jenkins/.docker
+        - { path: /root/.docker, owner: root, group: root }
+        - { path: /var/lib/jenkins/.docker, owner: jenkins, group: jenkins }
       tags:
         - adhoc
         - jenkins
@@ -451,8 +466,8 @@
       file:
         path: /var/lib/jenkins/.scapestack
         state: directory
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0755
       tags:
         - jenkins
@@ -460,8 +475,8 @@
       copy:
         src: "{{ lookup('env', 'SCAPESTACKCREDS') }}"
         dest: /var/lib/jenkins/.scapestack/scapestack-creds
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
@@ -469,8 +484,8 @@
       copy:
         src: "{{ lookup('env', 'SCAPESTACKCLOUD') }}"
         dest: /var/lib/jenkins/.scapestack/scapestack-cloud
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
@@ -478,19 +493,27 @@
       copy:
         src: "{{ lookup('env', 'OPENSTACK_CREDS') }}"
         dest: /var/lib/jenkins/openstack-creds
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         mode: 0644
       tags:
         - jenkins
     - name: make sure workspace permissions are correct
       file:
         path: /var/lib/jenkins/slaves
-        owner: root
-        group: root
+        owner: jenkins
+        group: jenkins
         recurse: yes
       ignore_errors: yes
       tags:
+        - jenkins
+    - name: add jenkins user to docker group
+      user:
+        name: jenkins
+        groups: docker
+        append: yes
+      tags:
+        - adhoc
         - jenkins
     - name: make sure docker.sock permissions are correct
       file:
