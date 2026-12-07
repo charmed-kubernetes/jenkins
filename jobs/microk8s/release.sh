@@ -89,14 +89,14 @@ function test::execute
 {
     local juju_full_model="$JUJU_CONTROLLER:$JUJU_MODEL"
     export JUJU_UNIT=ubuntu/0
-    juju ssh -m "${juju_full_model}" --pty=true $JUJU_UNIT -- 'sudo snap install lxd'
-    juju ssh -m "${juju_full_model}" --pty=true $JUJU_UNIT -- 'sudo lxd.migrate -yes' || true
-    juju ssh -m "${juju_full_model}" --pty=true $JUJU_UNIT -- 'sudo lxd init --auto'
+    juju ssh -m "${juju_full_model}" --pty=false $JUJU_UNIT -- 'sudo snap install lxd'
+    juju ssh -m "${juju_full_model}" --pty=false $JUJU_UNIT -- 'sudo lxd.migrate -yes' || true
+    juju ssh -m "${juju_full_model}" --pty=false $JUJU_UNIT -- 'sudo lxd init --auto'
     if [ "${CHANNEL}" == "pre-release" ]; then
-        juju ssh -m "${juju_full_model}" --pty=true $JUJU_UNIT -- 'sudo snap install snapcraft --classic'
+        juju ssh -m "${juju_full_model}" --pty=false $JUJU_UNIT -- 'sudo snap install snapcraft --classic'
     fi
     if [ "${ARCH}" == "amd64" ] && [ "${CHANNEL}" == "stable" ]; then
-        juju ssh -m "${juju_full_model}" --pty=true $JUJU_UNIT -- 'sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt install nvidia-headless-535-server nvidia-utils-535-server -y'
+        juju ssh -m "${juju_full_model}" --pty=false $JUJU_UNIT -- 'sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -qq install -y -o Dpkg::Use-Pty=0 nvidia-headless-535-server nvidia-utils-535-server'
     fi
 
     case $CHANNEL in

@@ -76,7 +76,7 @@ then
 
     echo "Setup management cluster"
     sudo lxc profile create microk8s || true
-    curl "https://raw.githubusercontent.com/canonical/microk8s/strict/tests/lxc/microk8s.profile" | sudo lxc profile edit microk8s
+    curl -fsSL "https://raw.githubusercontent.com/canonical/microk8s/strict/tests/lxc/microk8s.profile" | sudo lxc profile edit microk8s
 
     sudo snap install kubectl --classic || sudo snap refresh kubectl
 
@@ -85,7 +85,7 @@ then
         sudo lxc exec capi-tests -- microk8s kubectl delete cluster --all --timeout=10s || true
         sudo lxc rm capi-tests --force || true
     )
-    sudo lxc launch ubuntu:22.04 -p default -p microk8s capi-tests
+    sudo lxc launch --quiet ubuntu:22.04 -p default -p microk8s capi-tests
     sleep 10
     while ! sudo lxc exec capi-tests -- snap install microk8s --channel latest/beta --classic; do
         sleep 3
@@ -97,7 +97,7 @@ then
 
     # download clusterctl and install
     echo "Install clusterctl"
-    curl -L https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.2.4/clusterctl-linux-amd64 -o clusterctl
+    curl -fsSL https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.2.4/clusterctl-linux-amd64 -o clusterctl
     chmod +x clusterctl
     sudo mv ./clusterctl /usr/local/bin/clusterctl
     clusterctl version

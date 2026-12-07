@@ -78,10 +78,17 @@ class JujuExecutor(ExecutorInterface):
         self._run_cmd(cmd)
 
     def _run_cmd(self, cmd):
-        juju_ssh = sh.juju.ssh.bake(m=f"{self.controller}:{self.model}", pty="true")
+        juju_ssh = sh.juju.ssh.bake(m=f"{self.controller}:{self.model}", pty="false")
         unit_ssh = juju_ssh.bake(
-            self.unit, _iter=True, _err_to_out=True, _env=os.environ.copy()
+            self.unit,
+            _iter=True,
+            _err_to_out=True,
+            _tty_out=False,
+            _env=os.environ.copy(),
         )
         click.echo(f"Executing: {unit_ssh} -- {cmd}")
         for line in unit_ssh(cmd):
+            if "\r" in line:
+                segments = [seg.strip() for seg in line.split("\r") if seg.strip()]
+                line = segments[-1] if segments else ""
             click.echo(line.strip())
