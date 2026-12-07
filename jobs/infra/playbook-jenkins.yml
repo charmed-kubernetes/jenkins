@@ -383,6 +383,13 @@
       tags:
         - jenkins
 
+    - name: ensure lxd daemon is running
+      shell: |
+        snap start lxd
+        /snap/bin/lxd waitready --timeout=60
+      tags:
+        - adhoc
+        - jenkins
     - name: initialize lxd
       command: "/snap/bin/lxd init --auto"
       tags:
@@ -507,10 +514,12 @@
       ignore_errors: yes
       tags:
         - jenkins
-    - name: add jenkins user to docker group
+    - name: add jenkins user to docker and lxd groups
       user:
         name: jenkins
-        groups: docker
+        groups:
+          - docker
+          - lxd
         append: yes
       tags:
         - adhoc
