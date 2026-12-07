@@ -18,8 +18,8 @@ export -f purge::controllers
 juju controllers --format json | jq -r '.controllers | keys[]' | parallel --ungroup purge::controllers
 
 sudo apt clean
-docker image prune -a --filter until=24h --force
-docker container prune --filter until=24h --force
+sudo docker image prune -a --filter until=24h --force
+sudo docker container prune --filter until=24h --force
 rm -rf /var/lib/jenkins/venvs
 rm -rf /var/lib/jenkins/.tox
 sudo rm -rf /var/lib/jenkins/.ansible

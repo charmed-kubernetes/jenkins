@@ -132,7 +132,7 @@
             && echo "MTU LARGE DOWNLOAD OK" || echo "MTU LARGE DOWNLOAD FAILED (possible MTU black-hole)"
 
           echo "=== Current snap proxy setting ==="
-          snap get system proxy || echo "no snap proxy set"
+          sudo snap get system proxy || echo "no snap proxy set"
 
           echo "=== Current env proxy ==="
           env | grep -i proxy || echo "no env proxy"
