@@ -62,6 +62,11 @@ ci_charmcraft_copy()
   for charm in $(sudo lxc exec $charmcraft_lxc -- bash -c "ls /root/charm/*.charm"); do
     echo "Pulling ${charmcraft_lxc}${charm} to ${copy_destination}"
     sudo lxc file pull ${charmcraft_lxc}${charm} ${copy_destination}
+    if [[ -d "${copy_destination}" ]]; then
+      sudo chown "$(id -u):$(id -g)" "${copy_destination}/$(basename "${charm}")"
+    else
+      sudo chown "$(id -u):$(id -g)" "${copy_destination}"
+    fi
   done
 }
 

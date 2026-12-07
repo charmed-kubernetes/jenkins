@@ -169,6 +169,7 @@ collect() {
     while IFS= read -r crashdump; do
         sudo lxc file pull "$LXC_NAME/root/workspace/$crashdump" "$destination/"
     done < <(sudo lxc exec "$LXC_NAME" -- sh -c 'cd /root/workspace && for item in juju-crashdump*; do test -e "$item" && printf "%s\n" "$item"; done')
+    sudo chown -R "$(id -u):$(id -g)" "$destination"
 }
 
 cleanup() {
