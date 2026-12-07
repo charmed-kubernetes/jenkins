@@ -37,9 +37,9 @@ ci_lxc_init_runner()
     echo "declare -x WORKSPACE_TMP=${LXC_WORKSPACE}@tmp" >> "${WORKSPACE}/.env"
     echo "declare -x PYTHONPATH=${LXC_WORKSPACE}:\"${PYTHONPATH:-}\"" >> "${WORKSPACE}/.env"
 
-    # ensure the container is torn down and workspace ownership restored at the end of the job
+    # ensure the container is torn down at the end of the job
     if [ "${__trap}" != "notrap" ]; then
-       trap "ci_lxc_cleanup $(printf '%q' "${lxc_container}") $(printf '%q' "${WORKSPACE}")" EXIT
+       trap "ci_lxc_delete $(printf '%q' "${lxc_container}")" EXIT
     fi
 
     # Start fresh container
@@ -66,12 +66,11 @@ ci_lxc_init_runner()
     _IFS=${IFS} # restore IFS
     IFS=','
 
-    # Mount the workspace.
-    # The agent runs as root and the container is unprivileged (no raw.idmap),
-    # so the ubuntu user in the container sees the root-owned workspace as
-    # `other`; open it up so the job can write its results (venv, ci.log, ...).
-    chmod -R a+rwX "${WORKSPACE}"
-    ci_lxc_mount "${lxc_container}" workspace "${WORKSPACE}" "${LXC_WORKSPACE}"
+    # Copy (rather than bind-mount) the workspace into the container so all
+    # files are natively owned by ubuntu (1000:1000) and container-created
+    # artifacts (.tox, venv, meta, ...) never pollute the host workspace with
+    # shifted subuid ownership.
+    ci_lxc_push_tree "${lxc_container}" "${WORKSPACE}" . "${LXC_WORKSPACE}"
 
     # Copy (rather than mount) the credential/config paths from the agent's
     # $HOME into the ubuntu user's $LXC_HOME. They are root-owned secrets which
@@ -114,20 +113,6 @@ ci_lxc_cloud_egress()
     local lxc_container=$1
     ci_lxc_apt_install_retry ${lxc_container} redsocks nftables
     ci_lxc_exec ${lxc_container} -- bash ${LXC_WORKSPACE}/jobs/release/container.sh egress
-}
-
-
-ci_lxc_cleanup()
-{
-    # Tear down the container and restore host ownership on files created by
-    # the unprivileged container uid (e.g. .tox, venv) so Jenkins can wipe the
-    # workspace on subsequent runs.
-    local lxc_container=$1
-    local workspace=$2
-    ci_lxc_delete "${lxc_container}"
-    if [ -n "${workspace}" ] && [ -d "${workspace}" ]; then
-        sudo chown -R "$(id -u):$(id -g)" "${workspace}" || true
-    fi
 }
 
 
