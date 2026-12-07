@@ -50,7 +50,7 @@ ci_lxc_launch()
     # Launch local LXD container to publish to charmcraft
     local lxc_image=$1
     local lxc_container=$2
-    sudo lxc init ${lxc_image} ${lxc_container} ${@:3}
+    sudo lxc init --quiet ${lxc_image} ${lxc_container} ${@:3}
     sudo lxc start ${lxc_container}
     sleep 10
 
@@ -135,8 +135,8 @@ ci_lxc_apt_install()
 {
     # install debs with apt in a container
     local lxc_container=$1
-    ci_lxc_exec ${lxc_container} -- apt update -y
-    ci_lxc_exec ${lxc_container} -- apt install -y ${@:2}
+    ci_lxc_exec --env DEBIAN_FRONTEND=noninteractive ${lxc_container} -- apt-get -qq update
+    ci_lxc_exec --env DEBIAN_FRONTEND=noninteractive ${lxc_container} -- apt-get -qq install -y -o Dpkg::Use-Pty=0 ${@:2}
 }
 
 ci_lxc_snap_install()
