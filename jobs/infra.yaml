@@ -48,8 +48,8 @@
           sudo fuser -v -k /var/cache/debconf/config.dat && sleep 5 || true
           sudo dpkg --configure -a --force-confdef --force-confnew
 
-          sudo apt update
-          sudo DEBIAN_FRONTEND=noninteractive apt -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confnew -qy dist-upgrade
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confnew -qqy dist-upgrade
 
           # show worker characteristics (not fatal)
           lscpu || true
@@ -58,7 +58,7 @@
       - shell: |
           #!/bin/bash
           set -eux
-          sudo apt install -qy ansible
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y -o Dpkg::Use-Pty=0 ansible
 
           set -o allexport
           [[ -f $WORKSPACE/.env ]] && source $WORKSPACE/.env
