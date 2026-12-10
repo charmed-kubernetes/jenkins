@@ -52,21 +52,33 @@ function test::execute
     fi
     export RBAC_ENABLED=$(kubectl api-versions | grep "rbac.authorization.k8s.io/v1" -c)
 
-    timeout -s INT 3h ./sonobuoy run --mode=certified-conformance --wait \
-      --plugin-env=e2e.E2E_EXTRA_ARGS="--non-blocking-taints=node-role.kubernetes.io/control-plane --ginkgo.v" 2>&1
-    ret=$?
-    is_pass="True"
-    if (( ret == 124 )); then
-        is_pass="Timeout"
-    elif (( ret > 0 )); then
-        is_pass="False"
-    fi
+    ./sonobuoy run --mode=certified-conformance \
+      --plugin-env=e2e.E2E_EXTRA_ARGS="--non-blocking-taints=node-role.kubernetes.io/control-plane --ginkgo.v"
+
+    # `sonobuoy run --wait` aborts on the first failed status poll and only reports
+    # aggregator completion. Poll from fresh processes so a dropped proxy tunnel is
+    # retried, and judge the e2e plugin result.
+    local deadline=$((SECONDS + 3 * 60 * 60)) status
+    is_pass="Timeout"
+    while (( SECONDS < deadline )); do
+        sleep 60
+        status=$(timeout 2m ./sonobuoy status --json | python -c '
+import json, sys
+s = json.load(sys.stdin)
+print(s["status"], *[p["result-status"] for p in s["plugins"] if p["plugin"] == "e2e"])') || continue
+        echo "sonobuoy status: ${status}"
+        case $status in
+            "complete passed") is_pass="True"; return 0 ;;
+            complete*|failed*) is_pass="False"; return 0 ;;
+        esac
+    done
 }
 
 function test::capture
 {
     # Get artifacts into s3 asap
-    ./sonobuoy retrieve
+    local tarball
+    tarball=$(./sonobuoy retrieve)
     if which juju-crashdump; then
         juju-crashdump -s -a debug-layer -a config -m "$JUJU_CONTROLLER:$JUJU_MODEL"
     fi
@@ -79,34 +91,40 @@ function test::capture
     echo "@"
     echo "@@@"
 
+    # ci::cleanup calls us under `|| true`, so set -e is inert: check every step.
+    if [[ -z $tarball || ! -f $tarball || $(kv::get result) != True ]]; then
+        echo "No passing sonobuoy results; not updating k8s-conformance"
+        return 0
+    fi
+
     # We cant auto-create a PR upstream, but we can setup a branch
     # in our fork to make the manual PR process easier.
+    local repo=https://github.com/charmed-kubernetes/k8s-conformance.git
+    local base=main seed
     PR_BRANCH=${CK_VERSION}-ck
     PROJECT_DIR=v${CK_VERSION}/cdk
     git config --global user.email 'cdkbot@juju.solutions'
     git config --global user.name 'cdkbot'
-    tar xvf *_sonobuoy*.tar.gz plugins/e2e/results/global/e2e.log plugins/e2e/results/global/junit_01.xml
-
-    if git ls-remote --exit-code --heads https://github.com/charmed-kubernetes/k8s-conformance.git ${PR_BRANCH}
-    then
-        git clone https://github.com/charmed-kubernetes/k8s-conformance.git --branch ${PR_BRANCH} --depth 1
-    else
-        git clone https://github.com/charmed-kubernetes/k8s-conformance.git --depth 1
-        pushd k8s-conformance
-        git checkout -b ${PR_BRANCH}
-        popd
-    fi
-
-    pushd k8s-conformance && mkdir -p v${CK_VERSION}
-    # if we dont have a project dir yet, prime one with known good cdk contents
-    test -d ${PROJECT_DIR} || cp -a v1.35/cdk v${CK_VERSION}
-    mv ../plugins/e2e/results/global/* ${PROJECT_DIR}
-    sed -i -e "s/version: .*/version: ${CK_VERSION}/" ${PROJECT_DIR}/PRODUCT.yaml
-    git add ${PROJECT_DIR}
-    git commit -am "Conformance results for v${CK_VERSION}/cdk"
-    git push https://${CDKBOT_GH_USR}:${CDKBOT_GH_PSW}@github.com/charmed-kubernetes/k8s-conformance.git --all
-    popd
-
+    tar xvf "$tarball" plugins/e2e/results/global/e2e.log plugins/e2e/results/global/junit_01.xml || return 1
+    git ls-remote --exit-code --heads "$repo" "$PR_BRANCH" && base=$PR_BRANCH
+    # A full depth-1 checkout is ~5 GB of e2e logs; fetch trees only, check out what we touch.
+    rm -rf k8s-conformance
+    git clone --depth 1 --filter=blob:none --sparse --branch "$base" "$repo" k8s-conformance || return 1
+    (
+        cd k8s-conformance || exit 1
+        if [[ $base != "$PR_BRANCH" ]]; then git switch -c "$PR_BRANCH" || exit 1; fi
+        seed=$(git ls-tree -r -d --name-only HEAD | grep -E '^v[0-9.]+/cdk$' | sort -V | tail -1)
+        [[ -n $seed ]] || exit 1
+        git sparse-checkout add "$seed" "$PROJECT_DIR" || exit 1
+        mkdir -p "v${CK_VERSION}" &&
+            { test -d "$PROJECT_DIR" || cp -a "$seed" "v${CK_VERSION}"; } &&
+            mv ../plugins/e2e/results/global/* "$PROJECT_DIR" &&
+            sed -i -e "s/version: .*/version: ${CK_VERSION}/" "$PROJECT_DIR/PRODUCT.yaml" &&
+            git add "$PROJECT_DIR" &&
+            git commit -m "Conformance results for ${PROJECT_DIR}" || exit 1
+        set +x
+        git push "https://${CDKBOT_GH_USR}:${CDKBOT_GH_PSW}@github.com/charmed-kubernetes/k8s-conformance.git" "HEAD:refs/heads/${PR_BRANCH}"
+    )
     rm -rf k8s-conformance
 }
 
