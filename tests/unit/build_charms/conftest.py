@@ -27,3 +27,13 @@ def main():
     sys.path.remove("jobs/build-charms")
     del sys.modules["main"]
     del main
+
+
+@pytest.fixture(scope="package")
+def builder_launchpad(builder_local):
+    builder_launchpad = importlib.import_module("builder_launchpad")
+
+    yield builder_launchpad
+
+    del sys.modules["builder_launchpad"]
+    del builder_launchpad

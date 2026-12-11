@@ -1,4 +1,5 @@
 import click
+import time
 import traceback
 from sh.contrib import git
 
@@ -10,6 +11,29 @@ from cilib.version import RISKS
 @click.group()
 def cli():
     """Define click group."""
+
+
+def _publish(entity, to_channels):
+    """Build the resources of a built charm and release it to the channels."""
+    entity.resource_build()
+    for each in entity.artifacts:
+        entity.push(each)
+        entity.assemble_resources(each, to_channels=to_channels)
+        entity.release(each, to_channels=to_channels)
+
+
+def _finish_launchpad(entity, to_channels, failed_entities):
+    """Advance a queued launchpad build; return True once it is done or failed."""
+    try:
+        if not entity.lp_poll():
+            return False
+        entity.lp_finish()
+        _publish(entity, to_channels)
+    except Exception:
+        entity.echo(traceback.format_exc())
+        failed_entities.append(entity)
+    entity.echo("Stopping")
+    return True
 
 
 @cli.command()
@@ -97,8 +121,10 @@ def build(
         for chan in build_env.to_channels
     ]
 
+    launchpad_queue = []
     for entity in entities:
         entity.echo("Starting")
+        queued = False
         try:
             if not entity.within_channel_bounds(to_channels=to_channels):
                 entity.echo("Skipped due to channel boundaries")
@@ -112,17 +138,29 @@ def build(
             else:
                 entity.echo("Build forced.")
 
+            if isinstance(entity, LPBuildEntity):
+                entity.lp_start()
+                launchpad_queue.append(entity)
+                queued = True
+                continue
+
             entity.charm_build()
-            entity.resource_build()
-            for each in entity.artifacts:
-                entity.push(each)
-                entity.assemble_resources(each, to_channels=to_channels)
-                entity.release(each, to_channels=to_channels)
+            _publish(entity, to_channels)
         except Exception:
             entity.echo(traceback.format_exc())
             failed_entities.append(entity)
         finally:
-            entity.echo("Stopping")
+            if not queued:
+                entity.echo("Stopping")
+
+    while launchpad_queue:
+        launchpad_queue = [
+            entity
+            for entity in launchpad_queue
+            if not _finish_launchpad(entity, to_channels, failed_entities)
+        ]
+        if launchpad_queue:
+            time.sleep(LPBuildEntity.POLL_SECONDS)
 
     if any(failed_entities):
         count = len(failed_entities)
