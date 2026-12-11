@@ -225,6 +225,7 @@ class FakeLPEntity:
 
     events = []
     polls_needed = {}
+    fail_finish = set()
 
     def __init__(self, build_env, name, opts):
         self.name, self.entity, self.opts = name, name, opts
@@ -252,8 +253,13 @@ class FakeLPEntity:
             raise RuntimeError("build failed")
         return done
 
+    def lp_cancel(self):
+        self.events.append(f"cancel {self.name}")
+
     def lp_finish(self):
         self.events.append(f"finish {self.name}")
+        if self.name in self.fail_finish:
+            raise RuntimeError("download failed")
 
     def resource_build(self):
         self.events.append(f"resources {self.name}")
@@ -268,17 +274,58 @@ class FakeLPEntity:
         self.events.append(f"release {self.name}")
 
 
-def run_build(main, charms, polls_needed):
+class FakeLocalEntity:
+    """A locally built charm; deliberately not a FakeLPEntity."""
+
+    def __init__(self, build_env, name, opts):
+        self.name, self.entity, self.opts = name, name, opts
+        self.artifacts = [MagicMock()]
+        self.charm_changes = True
+
+    def echo(self, msg):
+        pass
+
+    def within_channel_bounds(self, to_channels):
+        return True
+
+    def setup(self):
+        pass
+
+    def charm_build(self):
+        FakeLPEntity.events.append(f"build {self.name}")
+
+    def resource_build(self):
+        pass
+
+    def push(self, artifact):
+        pass
+
+    def assemble_resources(self, artifact, to_channels):
+        pass
+
+    def release(self, artifact, to_channels):
+        FakeLPEntity.events.append(f"release {self.name}")
+
+
+def run_build(main, charms, polls_needed, local=(), fail_finish=(), sleep=None):
     FakeLPEntity.events, FakeLPEntity.polls_needed = [], polls_needed
+    FakeLPEntity.fail_finish = set(fail_finish)
     FakeLPEntity.POLL_SECONDS = 0
     with patch("main.BuildEnv") as env, patch(
         "main.LPBuildEntity", FakeLPEntity
-    ), patch("main.time.sleep"):
+    ), patch("main.BuildEntity", FakeLocalEntity), patch(
+        "main.time.sleep", side_effect=sleep
+    ):
         env = env.return_value
         env.db, env.force, env.track = {}, True, "latest"
         env.to_channels, env.filter_by_tag = ["edge"], ["k8s"]
         env.job_list = [
-            {name: dict(tags=["k8s"], builder="launchpad")} for name in charms
+            {
+                name: dict(
+                    tags=["k8s"], **({} if name in local else {"builder": "launchpad"})
+                )
+            }
+            for name in charms
         ]
         result = CliRunner().invoke(
             main.build,
@@ -312,3 +359,92 @@ def test_build_command_reports_failed_launchpad_builds(main):
     assert "release broken" not in events
     assert isinstance(result.exception, SystemExit)
     assert "Encountered 1 Charm Build Failure" in str(result.exception)
+
+
+def test_build_command_isolates_failures_across_launchpad_charms(main):
+    result, events = run_build(
+        main,
+        ["broken", "late-fail", "fine"],
+        {"broken": 1, "late-fail": 2, "fine": 3},
+        fail_finish={"late-fail"},
+    )
+    releases = [e for e in events if e.startswith("release")]
+    assert releases == ["release fine"]
+    assert "cancel broken" in events
+    assert "Encountered 2 Charm Build Failures" in str(result.exception)
+
+
+def test_build_command_requests_launchpad_before_building_local_charms(main):
+    result, events = run_build(
+        main, ["local-a", "canal"], {"canal": 1, "local-a": 1}, local={"local-a"}
+    )
+    assert result.exit_code == 0, result.output
+    assert events.index("start canal") < events.index("build local-a")
+    assert events.index("build local-a") < events.index("release local-a")
+
+
+def test_build_command_cancels_queued_builds_when_aborted(main):
+    def interrupt(_seconds):
+        raise KeyboardInterrupt
+
+    result, events = run_build(
+        main, ["canal", "cilium"], {"canal": 5, "cilium": 5}, sleep=interrupt
+    )
+    assert "cancel canal" in events and "cancel cilium" in events
+
+
+def test_lp_poll_tolerates_transient_errors(make_entity):
+    builds = [FakeBuild("amd64", ["Needs building", "Successfully built"])]
+    entity = make_entity(builds=builds)
+    entity.lp_start()
+    real_refresh = builds[0].lp_refresh
+    errors = [RuntimeError("blip"), RuntimeError("blip")]
+
+    def flaky():
+        if errors:
+            raise errors.pop()
+        real_refresh()
+
+    builds[0].lp_refresh = flaky
+    assert [entity.lp_poll() for _ in range(6)][-1] is True
+
+
+def test_lp_poll_gives_up_after_repeated_errors_and_cancels(make_entity):
+    builds = [FakeBuild("amd64", ["Needs building"])]
+    entity = make_entity(builds=builds)
+    entity.lp_start()
+    assert entity.lp_poll() is False
+    builds[0].lp_refresh = MagicMock(side_effect=RuntimeError("down"))
+    entity.lp_poll()
+    entity.lp_poll()
+    with pytest.raises(RuntimeError):
+        entity.lp_poll()
+    builds[0].cancel.assert_called_once_with()
+
+
+def test_lp_poll_times_out_and_cancels(builder_local, make_entity):
+    builds = [FakeBuild("amd64", ["Needs building"])]
+    entity = make_entity(builds=builds)
+    entity.lp_start()
+    assert entity.lp_poll() is False
+    entity._lp_started_at -= entity.TOTAL_TIMEOUT * 2
+    with pytest.raises(builder_local.BuildException, match="Timed out waiting"):
+        entity.lp_poll()
+    builds[0].cancel.assert_called_once_with()
+
+
+def test_lp_failed_build_is_reported_not_a_cancelled_sibling(
+    builder_local, make_entity
+):
+    builds = [
+        FakeBuild("amd64", ["Needs building", "Needs building"]),
+        FakeBuild("arm64", ["Needs building", "Needs building", "Failed to build"]),
+    ]
+    entity = make_entity(builds=builds)
+    entity._lp_build_log = MagicMock(return_value="arm64 log")
+    entity.lp_start()
+    entity.lp_poll()
+    with pytest.raises(builder_local.BuildException, match="Failed to build"):
+        entity.lp_poll()
+    entity._lp_build_log.assert_called_once_with(builds[1])
+    builds[0].cancel.assert_called_once_with()

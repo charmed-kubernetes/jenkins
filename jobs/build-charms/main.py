@@ -31,6 +31,7 @@ def _finish_launchpad(entity, to_channels, failed_entities):
         _publish(entity, to_channels)
     except Exception:
         entity.echo(traceback.format_exc())
+        entity.lp_cancel()
         failed_entities.append(entity)
     entity.echo("Stopping")
     return True
@@ -121,6 +122,8 @@ def build(
         for chan in build_env.to_channels
     ]
 
+    # Request launchpad builds first so their queues run while local charms build
+    entities.sort(key=lambda entity: not isinstance(entity, LPBuildEntity))
     launchpad_queue = []
     for entity in entities:
         entity.echo("Starting")
@@ -153,14 +156,19 @@ def build(
             if not queued:
                 entity.echo("Stopping")
 
-    while launchpad_queue:
-        launchpad_queue = [
-            entity
-            for entity in launchpad_queue
-            if not _finish_launchpad(entity, to_channels, failed_entities)
-        ]
-        if launchpad_queue:
-            time.sleep(LPBuildEntity.POLL_SECONDS)
+    try:
+        while launchpad_queue:
+            launchpad_queue = [
+                entity
+                for entity in launchpad_queue
+                if not _finish_launchpad(entity, to_channels, failed_entities)
+            ]
+            if launchpad_queue:
+                time.sleep(LPBuildEntity.POLL_SECONDS)
+    except BaseException:
+        for entity in launchpad_queue:
+            entity.lp_cancel()
+        raise
 
     if any(failed_entities):
         count = len(failed_entities)

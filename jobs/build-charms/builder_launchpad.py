@@ -42,6 +42,8 @@ class LPBuildEntity(BuildEntity):
     POLL_SECONDS = 30.0
     REQUEST_TIMEOUT = timedelta(minutes=5)
     STATUS_LOG_INTERVAL = timedelta(minutes=10)
+    TOTAL_TIMEOUT = timedelta(hours=12)
+    MAX_POLL_ERRORS = 3
 
     def _lp_recipe_from_branch(self, branch: str):
         """Recipe names must be lowercase alphanumerics with allowed +, -, and ."""
@@ -63,6 +65,7 @@ class LPBuildEntity(BuildEntity):
         self._lp_builds: List[Resource] = []
         self._lp_pending_builds: set = set()
         self._lp_status_logged: Dict[str, tuple] = {}
+        self._lp_poll_errors = 0
 
         assert self.type == "Charm", "Only supports charm builds"
         assert "launchpad.net" in self._lp_bugs, "No associated with launchpad"
@@ -146,6 +149,8 @@ class LPBuildEntity(BuildEntity):
             return ""
         if cache := self._lp_build_log_cache.get(build.self_link):
             return cache
+        if not build.build_log_url:
+            return ""
 
         with urllib.request.urlopen(build.build_log_url) as f:
             contents = zlib.decompress(f.read(), 16 + zlib.MAX_WBITS)
@@ -213,13 +218,9 @@ class LPBuildEntity(BuildEntity):
         if not failed_builds and self._lp_pending_builds:
             return False
 
+        self.lp_cancel()
         for build in self._lp_builds:
-            if build.self_link in self._lp_pending_builds and build.can_be_cancelled:
-                # If one build fails, cancel the others first
-                self.echo(f"Cancelling {build.title}...")
-                build.cancel()
-        for build in self._lp_builds:
-            if build.buildstate not in self.BUILD_STATES_SUCCESS:
+            if build.self_link in failed_builds:
                 err_msg = (
                     f"Failed launchpad build {self.entity} due to "
                     f"unsuccessful build state '{build.buildstate}'."
@@ -228,6 +229,19 @@ class LPBuildEntity(BuildEntity):
                 self.echo(err_msg + "\n" + self._lp_build_log(build))
                 raise BuildException(err_msg)
         return True
+
+    def lp_cancel(self):
+        """Cancel any launchpad builds of this charm which are still running."""
+        for build in self._lp_builds:
+            try:
+                if (
+                    build.self_link in self._lp_pending_builds
+                    and build.can_be_cancelled
+                ):
+                    self.echo(f"Cancelling {build.title}...")
+                    build.cancel()
+            except Exception as ex:
+                self.echo(f"Failed to cancel {build.title}: {ex}")
 
     def _lp_charm_filename_from_build(self, build) -> str:
         """Determine the charm file name of a particular build.
@@ -311,6 +325,26 @@ class LPBuildEntity(BuildEntity):
         Returns True when all builds succeeded and can be downloaded.
         Raises BuildException when the build cannot succeed.
         """
+        if datetime.now() - self._lp_started_at > self.TOTAL_TIMEOUT:
+            self.lp_cancel()
+            err_msg = f"Timed out waiting on launchpad build {self.entity}, aborting"
+            raise BuildException(err_msg)
+        try:
+            done = self._lp_advance()
+        except BuildException:
+            raise
+        except Exception as ex:
+            self._lp_poll_errors += 1
+            if self._lp_poll_errors >= self.MAX_POLL_ERRORS:
+                self.lp_cancel()
+                raise
+            self.echo(f"Launchpad poll error, will retry: {ex!r}")
+            return False
+        self._lp_poll_errors = 0
+        return done
+
+    def _lp_advance(self) -> bool:
+        """Perform the next launchpad step of this charm."""
         if self._lp_build_request is None:
             if not self._lp_shas_in_sync():
                 dt = datetime.now() - self._lp_started_at
