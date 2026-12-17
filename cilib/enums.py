@@ -20,7 +20,7 @@ K8S_STABLE_VERSION = "1.35"
 # we're working on the 1.31 GA. Set this value to '1.32' sometime between the
 # final RC and GA so we don't get pre-release builds (e.g. 1.31.1-alpha.0) in
 # our 1.31 tracks.
-K8S_NEXT_VERSION = "1.37"
+K8S_NEXT_VERSION = "1.38"
 
 # Lowest K8S SEMVER to process, this is usually K8S_STABLE_VERSION - 4
 K8S_STARTING_SEMVER = "1.28.0"
@@ -153,6 +153,7 @@ SNAP_K8S_TRACK_LIST = [
     ("1.34", ["1.34/stable", "1.34/candidate", "1.34/beta", "1.34/edge"]),
     ("1.35", ["1.35/stable", "1.35/candidate", "1.35/beta", "1.35/edge"]),
     ("1.36", ["1.36/stable", "1.36/candidate", "1.36/beta", "1.36/edge"]),
+    ("1.37", ["1.37/candidate", "1.37/beta", "1.37/edge"]),
 ]
 SNAP_K8S_TRACK_MAP = dict(SNAP_K8S_TRACK_LIST)
 
