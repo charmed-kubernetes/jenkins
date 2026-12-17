@@ -417,7 +417,6 @@ def test_build_entity_assemble_resources(
     charm_cmd.assert_not_called()
 
 
-
 @patch("builder_local.Docker")
 def test_assemble_resources_upstream_source_uses_local_docker_image(
     docker, charm_environment, charmcraft_cmd, builder_local
@@ -455,6 +454,7 @@ def test_assemble_resources_upstream_source_uses_local_docker_image(
     charmcraft_cmd.assert_called_once_with(
         "upload-resource", "k8s-ci-charm", "test-image", image="sha256:deadbeef"
     )
+
 
 @pytest.fixture
 def ensure_track(builder_local):

@@ -24,6 +24,9 @@
 
       Then upload the launchpad_creds file to the launchpad_creds credential in Jenkins.
 
+      surl saves refreshed credentials to a private workspace copy. The job
+      removes that copy on exit without changing the Jenkins credential.
+
       If the job fails to retrieve snap channel information (e.g., you get an
       "invalid channel map" error), you may need to update surl-creds:
 
@@ -62,7 +65,8 @@
             set +x
             export SNAPCRAFT_STORE_CREDENTIALS="$(< "$SNAPCRAFTCREDS")"
             set -x
-            cp "$SURLCREDS" production-creds.surl
+            install -m 0600 "$SURLCREDS" production-creds.surl
+            trap 'rm -f -- production-creds.surl' EXIT
             python jobs/sync-upstream/sync.py snaps $IS_DRY_RUN
 
 - job:
